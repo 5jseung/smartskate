@@ -19,7 +19,8 @@ firmware/
   huskylens-serial/   week 1: read HUSKYLENS on the ESP32
   servo-follow/       week 2: servo follows the HUSKYLENS target
   ble-range-test/     week 2: BLE beacon for the rink range test
-docs/                 project plan, decision gates
+  stand-pan/          week 4: stand motor, controlled by the app over BLE
+docs/                 project plan, decision gates, test steps
 logs/                 one file per test
 ```
 
