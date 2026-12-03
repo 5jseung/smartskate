@@ -49,6 +49,7 @@ struct Session: Codable, Identifiable, Hashable {
     var duration: Double = 0
     var events: [MusicEvent] = []
     var moments: [Moment] = []
+    var track: [TrackSample]? = nil   // tracking box while recording (nil for old sessions)
 }
 
 struct MusicState {

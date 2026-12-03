@@ -7,7 +7,10 @@
 - Press Mark right after an element. Each mark becomes a short clip (5 s before to 1 s after).
 - After practice: watch the session with the music rebuilt from the log.
 
-Coming next: labeling moments, highlights, the element library, wrist buttons, tracking and the motor.
+- Tap yourself in the preview and the stand turns to keep you in the middle (Apple Vision tracking + Bluetooth to the stand). Hold ◀ ▶ to aim it by hand.
+- The review shows how much of the time you were tracked and kept in the middle 40% of the picture.
+
+Coming next: labeling moments, highlights, the element library, wrist buttons, auto-marking jumps.
 
 ## One-time setup on the Mac
 
@@ -46,3 +49,9 @@ Run `xcodegen` again whenever new files are added to the app.
    - the video files show up in the Files app under On My iPhone > SmartSkate
 
 Log the result in `logs/` using the template.
+
+## Week 4 test: stand follows me
+
+New files were added, so run `xcodegen` again before opening Xcode. The first time you open the record screen it asks for Bluetooth, tap Allow.
+
+Steps are in `docs/stand-test.md`. Tracking only follows the skater you tap. If it loses you it stops the motor, looks near the last spot for 10 s, then asks you to tap again.

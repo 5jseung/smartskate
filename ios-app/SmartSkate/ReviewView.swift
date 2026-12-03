@@ -26,6 +26,11 @@ struct ReviewView: View {
             Text("Gray lines = music changes. Orange dots = marks.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if let score = session?.trackingScore {
+                Text("Tracked \(formatTime(score.tracked)) of \(formatTime(session?.duration ?? 0)) · in the middle 40% for \(Int(score.centred * 100))% of that")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.bottom, 8)
         .navigationTitle(session?.date.formatted(date: .abbreviated, time: .shortened) ?? "Session")
