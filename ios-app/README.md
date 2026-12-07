@@ -9,8 +9,12 @@
 
 - Tap yourself in the preview and the stand turns to keep you in the middle (Apple Vision tracking + Bluetooth to the stand). Hold ◀ ▶ to aim it by hand.
 - The review shows how much of the time you were tracked and kept in the middle 40% of the picture.
+- Wristband buttons control the music and Mark (see docs/hardware.md).
+- Auto-marking: after recording, jumps, spins and falls are found from the tracking box and added as moments (wand icon). It only guesses jump / spin / fall, never which element.
+- Review: tap a moment to loop its clip, pick the element and clean / fell / unsure. If an earlier moment at the same point in the same song was labeled, that label is suggested. "Play highlights" plays only the moments, back to back.
+- Library: every labeled attempt per element across all sessions. Pick two to compare side by side, with slow motion.
 
-Coming next: labeling moments, highlights, the element library, wrist buttons, auto-marking jumps.
+Coming next: exporting a clip with the music.
 
 ## One-time setup on the Mac
 

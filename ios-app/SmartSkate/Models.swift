@@ -39,6 +39,27 @@ struct Moment: Codable, Identifiable, Hashable {
     var source: MomentSource
     var label: String?
     var result: AttemptResult?
+    var hint: String? = nil   // auto-marking's guess: "jump", "spin" or "fall"
+}
+
+/// The elements I practice. The app never decides which one it was, I pick it.
+enum Elements {
+    static let all = ["Salchow", "Waltz", "Toe loop", "Flip", "Loop", "Lutz",
+                      "Scratch spin", "Back spin", "Sit spin"]
+}
+
+/// Points at one moment in one session (for navigation).
+struct AttemptRef: Hashable {
+    var sessionID: UUID
+    var momentID: UUID
+}
+
+/// One labeled moment plus the session it's from.
+struct Attempt: Identifiable {
+    let session: Session
+    let moment: Moment
+    var id: UUID { moment.id }
+    var ref: AttemptRef { AttemptRef(sessionID: session.id, momentID: moment.id) }
 }
 
 struct Session: Codable, Identifiable, Hashable {

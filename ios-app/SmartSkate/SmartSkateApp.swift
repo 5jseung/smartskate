@@ -19,6 +19,9 @@ enum Route: Hashable {
     case review(UUID)
     case songs
     case song(UUID)
+    case library
+    case element(String)
+    case compare(AttemptRef, AttemptRef)
 }
 
 final class Router: ObservableObject {

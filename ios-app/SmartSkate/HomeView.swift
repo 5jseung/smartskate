@@ -11,6 +11,9 @@ struct HomeView: View {
                     Button { router.path.append(.record) } label: {
                         Label("Start practice", systemImage: "record.circle")
                     }
+                    NavigationLink(value: Route.library) {
+                        Label("Library", systemImage: "square.grid.2x2")
+                    }
                     NavigationLink(value: Route.songs) {
                         Label("Songs", systemImage: "music.note.list")
                     }
@@ -55,6 +58,12 @@ struct HomeView: View {
             SongsView()
         case .song(let id):
             SongEditorView(songID: id)
+        case .library:
+            LibraryView()
+        case .element(let name):
+            ElementView(element: name)
+        case .compare(let a, let b):
+            CompareView(left: a, right: b)
         }
     }
 }

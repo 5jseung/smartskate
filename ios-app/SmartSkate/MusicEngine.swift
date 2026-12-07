@@ -72,6 +72,40 @@ final class MusicEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
+    /// Wristband C: the section after the current one (or after where the song is now).
+    func nextSection(in song: Song) {
+        let sections = song.sections.sorted { $0.start < $1.start }
+        guard !sections.isEmpty else { return }
+        if let c = currentSection, let i = sections.firstIndex(where: { $0.id == c.id }) {
+            playSection(sections[min(i + 1, sections.count - 1)])
+        } else {
+            let pos = position
+            playSection(sections.first(where: { $0.start > pos + 0.5 }) ?? sections[0])
+        }
+    }
+
+    /// Wristband B hold: the section before the current one.
+    func previousSection(in song: Song) {
+        let sections = song.sections.sorted { $0.start < $1.start }
+        guard !sections.isEmpty else { return }
+        if let c = currentSection, let i = sections.firstIndex(where: { $0.id == c.id }) {
+            playSection(sections[max(i - 1, 0)])
+        } else {
+            let pos = position
+            playSection(sections.last(where: { $0.start < pos - 0.5 }) ?? sections[0])
+        }
+    }
+
+    /// Wristband C hold: the whole song from the top.
+    func restartSong() {
+        guard let p = player else { return }
+        p.currentTime = 0
+        p.play()
+        isPlaying = true
+        currentSection = nil
+        log("Restart song")
+    }
+
     func seek(to t: Double) {
         player?.currentTime = t
         log("Seek")

@@ -81,6 +81,51 @@ final class Store: ObservableObject {
         write(sessions, to: sessionsURL)
     }
 
+    func updateMoment(_ moment: Moment, in sessionID: UUID) {
+        guard var s = session(sessionID), let i = s.moments.firstIndex(where: { $0.id == moment.id }) else { return }
+        s.moments[i] = moment
+        update(s)
+    }
+
+    func deleteMoment(_ momentID: UUID, in sessionID: UUID) {
+        guard var s = session(sessionID) else { return }
+        s.moments.removeAll { $0.id == momentID }
+        update(s)
+    }
+
+    // MARK: Library
+
+    /// Every attempt labeled with this element, newest session first.
+    func attempts(label: String) -> [Attempt] {
+        sessions
+            .sorted { $0.date > $1.date }
+            .flatMap { s in
+                s.moments.filter { $0.label == label }
+                    .sorted { $0.time < $1.time }
+                    .map { Attempt(session: s, moment: $0) }
+            }
+    }
+
+    func attempt(_ ref: AttemptRef) -> Attempt? {
+        guard let s = session(ref.sessionID), let m = s.moments.first(where: { $0.id == ref.momentID }) else { return nil }
+        return Attempt(session: s, moment: m)
+    }
+
+    /// Label suggestion from the music: if earlier moments at the same point in the same song
+    /// (within 3 s) were labeled, suggest the most common label.
+    func suggestedLabel(for moment: Moment, in session: Session) -> String? {
+        guard let songID = session.songID,
+              let here = session.musicState(at: moment.time), here.playing else { return nil }
+        var votes: [String: Int] = [:]
+        for s in sessions where s.songID == songID {
+            for m in s.moments where m.id != moment.id {
+                guard let label = m.label, let st = s.musicState(at: m.time), st.playing else { continue }
+                if abs(st.songTime - here.songTime) < 3 { votes[label, default: 0] += 1 }
+            }
+        }
+        return votes.max { $0.value < $1.value }?.key
+    }
+
     func deleteSession(_ session: Session) {
         try? FileManager.default.removeItem(at: Store.videoURL(session))
         sessions.removeAll { $0.id == session.id }

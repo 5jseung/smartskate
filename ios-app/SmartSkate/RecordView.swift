@@ -9,6 +9,7 @@ struct RecordView: View {
     @StateObject private var music = MusicEngine()
     @StateObject private var tracker = PersonTracker()
     @StateObject private var stand = StandLink()
+    @StateObject private var wrist = WristLink()
 
     @AppStorage("follow") private var follow = true
     @AppStorage("turnSpeed") private var turnSpeed = 60.0
@@ -42,7 +43,7 @@ struct RecordView: View {
                 }
                 VStack {
                     Spacer()
-                    Text("\(tracker.message) · \(stand.status)")
+                    Text("\(tracker.message) · \(stand.status) · \(wrist.status)")
                         .font(.caption)
                         .foregroundStyle(.white)
                         .padding(6)
@@ -63,6 +64,8 @@ struct RecordView: View {
             tracker.onUpdate = { box in handleTrack(box) }
             stand.reversed = reverseStand
             stand.start()
+            wrist.onCommand = { handleWrist($0) }
+            wrist.start()
             if songID == nil {
                 songID = store.songs.first?.id
                 loadSong()
@@ -75,6 +78,8 @@ struct RecordView: View {
         }
         .onDisappear {
             stand.stop()
+            wrist.onCommand = nil
+            wrist.stop()
             camera.onFrame = nil
             tracker.onUpdate = nil
             tracker.reset()
@@ -121,7 +126,7 @@ struct RecordView: View {
 
                 standControls
 
-                Button { mark() } label: {
+                Button { mark(from: .manual) } label: {
                     Label("Mark", systemImage: "flag.fill")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
@@ -256,9 +261,20 @@ struct RecordView: View {
     }
 
     // Press Mark right after an element: the clip covers 5 s before to 1 s after.
-    private func mark() {
+    private func mark(from source: MomentSource = .manual) {
         let t = camera.currentVideoTime() ?? 0
-        marks.append(Moment(time: t, start: max(0, t - 5), end: t + 1, source: .manual))
+        marks.append(Moment(time: t, start: max(0, t - 5), end: t + 1, source: source))
+    }
+
+    private func handleWrist(_ command: WristCommand) {
+        switch command {
+        case .playPause: music.togglePlay()
+        case .mark: if camera.isRecording { mark(from: .wrist) }
+        case .repeatSection: music.repeatSection()
+        case .previousSection: if let song { music.previousSection(in: song) }
+        case .nextSection: if let song { music.nextSection(in: song) }
+        case .restartSong: music.restartSong()
+        }
     }
 
     private func stop() {
@@ -271,7 +287,12 @@ struct RecordView: View {
             s.track = trackLog.samples.isEmpty ? nil : trackLog.samples
             music.stopPlayback()
             s.duration = duration
-            s.moments = marks.map { m in
+            // Auto-marking: jumps, spins and falls from the tracking box.
+            // Skip anything within 2 s of a mark I made myself.
+            let auto = AutoMarker.find(in: s.track ?? [])
+                .filter { f in !marks.contains { abs($0.time - f.time) < 2 } }
+                .map { f in Moment(time: f.time, start: max(0, f.start), end: f.end, source: .auto, hint: f.hint) }
+            s.moments = (marks + auto).sorted { $0.time < $1.time }.map { m in
                 var m = m
                 m.end = max(m.start, min(m.end, duration - 0.1))
                 return m
