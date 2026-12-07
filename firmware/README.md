@@ -19,7 +19,7 @@ If upload gets stuck at "Connecting...": hold the **BOOT** button, press and let
 
 The stand's ESP32. The app sends a pan speed over Bluetooth 20 times a second, from the tracking box. If nothing arrives for 300 ms, it stops by itself.
 
-Works with the SG90 servo (default) or the 28BYJ-48 stepper. To use the stepper, change one line at the top:
+Works with the MG90S / SG90 servo (default) or the 28BYJ-48 stepper. To use the stepper, change one line at the top:
 `#define MOTOR MOTOR_STEPPER`
 
 ### Wiring: SG90 servo
@@ -42,7 +42,7 @@ The motor plugs into the white socket on the ULN2003 board.
 
 ### Power
 
-With nothing on the motor, the board's 5V pin is fine. Once the motor carries weight, give it its own 5V (USB power bank with a USB breakout, or a 4xAA pack) and connect that supply's GND to the ESP32's GND too. If the ESP32 keeps restarting when the motor moves, this is why.
+The servo can't run off the ESP32's 5V pin: every time it moves, the ESP32 restarts (found this on 3 Dec). Final setup: 4xAA pack for the servo, power bank for the ESP32, shared GND, 1000 uF capacitor across the servo power. Full wiring in `docs/hardware.md`.
 
 ### Phone safety
 
@@ -54,3 +54,17 @@ Upload, open Serial Monitor at 115200, and type:
 - `l` turn left, `r` turn right, `s` stop, `c` back to centre
 
 It stops at 80° each side. The monitor prints the angle 4 times a second.
+
+### Test without a laptop
+
+Press the **BOOT** button on the ESP32: it turns left, right, then back to the middle.
+
+Board light: blue blinking = waiting for the app, green = app connected, white = self-test.
+
+## wrist-buttons (week 5)
+
+The wristband: 3 buttons → Bluetooth → app. Wiring and button meanings in `docs/hardware.md`.
+
+Test: upload, open Serial Monitor, press each button. It prints `button A press`, `button A hold`, etc. Then open the app's record screen: the bottom should say "Wrist connected" and the buttons control the music.
+
+One ESP32 can run either stand-pan or wrist-buttons, not both. For both at once, the wristband needs its own board (ESP32-C3 SuperMini).

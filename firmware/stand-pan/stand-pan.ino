@@ -2,12 +2,16 @@
 // The app sends a pan speed over Bluetooth about 20 times a second.
 // If nothing arrives for 300 ms (app closed, phone out of range), the motor stops by itself.
 //
-// Works with either motor I own:
-//   MOTOR_SERVO   = SG90 (or any normal hobby servo, e.g. MG90S / MG996R)
+// Works with either motor:
+//   MOTOR_SERVO   = MG90S / SG90 (or any normal hobby servo)
 //   MOTOR_STEPPER = 28BYJ-48 + ULN2003 board
 //
 // Bench test without the app: open Serial Monitor (115200) and type
 //   l = turn left, r = turn right, s = stop, c = go back to centre
+// Test without a laptop: press the BOOT button. It turns left, right, then back to the middle.
+//
+// Light on the board: blue blinking = waiting for the app, green = app connected,
+// white = self-test running.
 //
 // Arduino IDE: ESP32 core 3.3.13 (not 4.0), board "ESP32S3 Dev Module",
 // Partition Scheme "Huge APP (3MB No OTA/1MB SPIFFS)".
@@ -45,6 +49,11 @@ volatile bool connected = false;
 
 int manualSpeed = 0;                // from serial monitor
 bool centering = false;
+
+// self-test (BOOT button): go to each of these angles in turn
+const int BOOT_PIN = 0;
+const float TEST_STOPS[3] = {-40, 40, 0};
+int testStep = -1;                  // -1 = not testing
 
 float angle = 0;                    // degrees, 0 = centre
 float velocity = 0;                 // deg/s
@@ -124,6 +133,34 @@ void motorRun() {
 }
 #endif
 
+void readBootButton() {
+  static bool wasDown = false;
+  bool down = digitalRead(BOOT_PIN) == LOW;
+  if (down && !wasDown && testStep < 0) {
+    testStep = 0;
+    centering = false;
+    manualSpeed = 0;
+    Serial.println("self-test: left, right, centre");
+  }
+  wasDown = down;
+}
+
+void showStatus(unsigned long now) {
+#ifdef RGB_BUILTIN
+  static int last = -1;
+  int state;
+  if (testStep >= 0) state = 3;                  // white
+  else if (connected) state = 2;                  // green
+  else state = ((now / 500) % 2) ? 1 : 0;         // blue blink
+  if (state == last) return;
+  last = state;
+  if (state == 3) rgbLedWrite(RGB_BUILTIN, 20, 20, 20);
+  if (state == 2) rgbLedWrite(RGB_BUILTIN, 0, 20, 0);
+  if (state == 1) rgbLedWrite(RGB_BUILTIN, 0, 0, 20);
+  if (state == 0) rgbLedWrite(RGB_BUILTIN, 0, 0, 0);
+#endif
+}
+
 void readSerial() {
   while (Serial.available()) {
     char ch = Serial.read();
@@ -136,6 +173,7 @@ void readSerial() {
 
 void setup() {
   Serial.begin(115200);
+  pinMode(BOOT_PIN, INPUT_PULLUP);
   motorSetup();
   motorWrite(0);
 
@@ -154,12 +192,13 @@ void setup() {
   BLEDevice::startAdvertising();
 
   Serial.println("stand ready, advertising as SmartSkate-Stand");
-  Serial.println("type l / r / s / c to test the motor");
+  Serial.println("type l / r / s / c to test the motor, or press BOOT for a self-test");
   lastUpdate = millis();
 }
 
 void loop() {
   readSerial();
+  readBootButton();
   motorRun();
 
   unsigned long now = millis();
@@ -167,13 +206,25 @@ void loop() {
   float dt = (now - lastUpdate) / 1000.0;
   lastUpdate = now;
 
-  // which speed wins: centering > serial > app
+  showStatus(now);
+
+  // which speed wins: self-test > centering > serial > app
   bool timedOut = (now - lastCommand) > TIMEOUT_MS;
   float speed = timedOut ? 0 : appSpeed;     // watchdog
   if (manualSpeed != 0) speed = manualSpeed;
   if (centering) {
     if (fabs(angle) < 1) { centering = false; speed = 0; }
     else speed = angle > 0 ? -30 : 30;
+  }
+  if (testStep >= 0) {
+    float target = TEST_STOPS[testStep];
+    if (fabs(angle - target) < 1) {
+      speed = 0;
+      testStep++;
+      if (testStep >= 3) { testStep = -1; Serial.println("self-test done"); }
+    } else {
+      speed = angle > target ? -40 : 40;
+    }
   }
 
   // ramp the velocity so starts and stops are smooth
