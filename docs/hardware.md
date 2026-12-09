@@ -22,7 +22,7 @@ iPhone app <--BLE-------  stand    remote button presses
 
 ### Wiring
 
-Use the two long rails on the side of the mini breadboard: one is **+** (servo power), the other is **-** (ground).
+Use the two long rails along one edge of the breadboard: one is **+** (servo power), the other is **-** (ground). On a half-size breadboard the rails on the top and bottom edges are NOT connected to each other, so keep everything on the same edge.
 
 | From | To |
 | --- | --- |
@@ -33,11 +33,11 @@ Use the two long rails on the side of the mini breadboard: one is **+** (servo p
 | servo red | + rail |
 | servo brown | - rail |
 | ESP32 GND | - rail |
-| servo orange | ESP32 pin 4 |
+| servo orange | ESP32 pin 14 |
 | power bank | ESP32 USB-C port (COM / UART) |
 | IR receiver OUT (S / DAT) | ESP32 pin 10 |
 | IR receiver VCC (+) | ESP32 **3V3** pin (not 5V, not the + rail) |
-| IR receiver GND (-) | - rail |
+| IR receiver GND (-) | any ESP32 GND pin (the diagram uses the one in the corner on the other side) |
 
 Nothing goes to the ESP32's 5V pin. The battery pack only powers the servo, the power bank only powers the ESP32, and they share ground through the - rail.
 

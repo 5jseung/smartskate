@@ -36,7 +36,7 @@
 #define MOTOR MOTOR_SERVO   // change to MOTOR_STEPPER for the 28BYJ-48
 
 // ---------- pins ----------
-const int SERVO_PIN = 4;                    // servo signal (orange wire)
+const int SERVO_PIN = 14;                   // servo signal (orange wire)
 const int STEP_PINS[4] = {15, 16, 17, 18};  // ULN2003 IN1..IN4
 const int IR_PIN = 10;                      // IR receiver OUT
 

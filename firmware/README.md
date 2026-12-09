@@ -29,7 +29,7 @@ Works with the MG90S / SG90 servo (default) or the 28BYJ-48 stepper. To use the 
 | --- | --- |
 | brown | GND |
 | red | 5V (or a separate 5V supply, see below) |
-| orange | GPIO 4 |
+| orange | GPIO 14 |
 
 ### Wiring: 28BYJ-48 + ULN2003
 
