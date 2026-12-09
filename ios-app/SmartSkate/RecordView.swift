@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Camera preview + music buttons + Mark + stand controls. One continuous recording from Record to Stop.
+/// Portrait: camera picture on top, music buttons + Mark + Record at the bottom, stand settings behind the
+/// slider button. One continuous recording from Record to Stop.
 /// Tap yourself in the preview and the stand turns to keep you in the middle.
 struct RecordView: View {
     @EnvironmentObject var store: Store
@@ -26,34 +27,28 @@ struct RecordView: View {
     private var song: Song? { store.song(songID) }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ZStack(alignment: .topLeading) {
+        VStack(spacing: 0) {
+            ZStack(alignment: .top) {
                 CameraPreview(session: camera.session)
                 trackingOverlay
-                if camera.isRecording {
-                    Label(formatTime(elapsed), systemImage: "circle.fill")
-                        .foregroundStyle(.red)
-                        .padding(8)
-                        .background(.black.opacity(0.6), in: Capsule())
-                        .padding()
-                }
-                if let e = camera.error {
-                    Text(e).foregroundStyle(.white).padding().background(.red).padding()
-                }
-                VStack {
-                    Spacer()
-                    Text("\(tracker.message) · \(stand.status)")
-                        .font(.caption)
-                        .foregroundStyle(.white)
-                        .padding(6)
-                        .background(.black.opacity(0.6), in: Capsule())
-                        .padding(8)
-                }
-                .allowsHitTesting(false)
+                topBar
             }
-            controls.frame(width: 260)
+            bottomBar
         }
+        .background(Color.black)
+        .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(camera.isRecording || saving)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showSettings = true } label: {
+                    Image(systemName: "slider.horizontal.3")
+                }
+            }
+        }
+        .sheet(isPresented: $showSettings) {
+            settingsSheet
+                .presentationDetents([.medium, .large])
+        }
         .task {
             await camera.configure()
             let cam = camera
@@ -86,94 +81,148 @@ struct RecordView: View {
         }
     }
 
-    private var controls: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                Picker("Music", selection: $songID) {
-                    Text("No music").tag(UUID?.none)
-                    ForEach(store.songs) { s in
-                        Text(s.title).tag(Optional(s.id))
-                    }
-                }
-                .pickerStyle(.menu)
-                .disabled(camera.isRecording)
+    /// Recording time, tracking + stand status, camera errors.
+    private var topBar: some View {
+        VStack(spacing: 6) {
+            if camera.isRecording {
+                Label(formatTime(elapsed), systemImage: "circle.fill")
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.6), in: Capsule())
+            }
+            Text("\(tracker.message) · \(stand.status)")
+                .font(.caption)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(.black.opacity(0.6), in: Capsule())
+            if let e = camera.error {
+                Text(e).foregroundStyle(.white).padding().background(.red)
+            }
+        }
+        .padding(.top, 8)
+        .allowsHitTesting(false)
+    }
 
-                if let song {
-                    HStack {
-                        Button { music.togglePlay() } label: {
-                            Image(systemName: music.isPlaying ? "pause.fill" : "play.fill")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        Button { music.repeatSection() } label: {
-                            Image(systemName: "gobackward")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                    }
-                    .buttonStyle(.bordered)
-
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 56))]) {
+    /// Sections, then ◀ play repeat Mark ▶, then Record.
+    private var bottomBar: some View {
+        VStack(spacing: 10) {
+            if let song, !song.sections.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
                         ForEach(song.sections.sorted { $0.start < $1.start }) { s in
                             Button(s.name) { music.playSection(s) }
-                                .frame(minHeight: 44)
+                                .frame(minWidth: 44, minHeight: 36)
                                 .buttonStyle(.bordered)
                                 .tint(music.currentSection?.id == s.id ? .blue : .gray)
                         }
                     }
+                    .padding(.horizontal)
                 }
+            }
 
-                standControls
-
+            HStack(spacing: 10) {
+                jogButton(-50, icon: "chevron.left")
+                Button { music.togglePlay() } label: {
+                    Image(systemName: music.isPlaying ? "pause.fill" : "play.fill")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .disabled(song == nil)
+                Button { music.repeatSection() } label: {
+                    Image(systemName: "gobackward")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .disabled(song == nil)
                 Button { mark(from: .manual) } label: {
-                    Label("Mark", systemImage: "flag.fill")
+                    Image(systemName: "flag.fill")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
                 .tint(.orange)
                 .disabled(!camera.isRecording)
+                jogButton(50, icon: "chevron.right")
+            }
+            .padding(.horizontal)
 
-                if camera.isRecording {
-                    Text("\(marks.count) marked").font(.caption).foregroundStyle(.secondary)
+            ZStack {
+                HStack {
+                    Text(camera.isRecording ? "\(marks.count) marked" : (song?.title ?? "No music"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: 110, alignment: .leading)
+                    Spacer()
+                    Text(saving ? "Saving…" : "")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
+                .padding(.horizontal)
 
                 Button { camera.isRecording ? stop() : start() } label: {
-                    Text(saving ? "Saving…" : (camera.isRecording ? "Stop" : "Record"))
-                        .bold()
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
-                .disabled(saving)
-            }
-            .padding()
-        }
-    }
-
-    // MARK: Stand
-
-    private var standControls: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(stand.status)
-                    .font(.caption)
-                    .foregroundStyle(stand.connected ? Color.green : Color.secondary)
-                Toggle("Follow me", isOn: $follow)
-                HStack {
-                    jogButton(-50, icon: "chevron.left")
-                    jogButton(50, icon: "chevron.right")
-                }
-                Text("Turn speed \(Int(turnSpeed))%").font(.caption)
-                Slider(value: $turnSpeed, in: 20...100, step: 10)
-                Toggle("Reverse motor", isOn: $reverseStand)
-                if tracker.state != .idle {
-                    Button("Stop following") {
-                        tracker.reset()
-                        controller = PanController()
-                        stand.setAuto(0)
+                    ZStack {
+                        Circle().stroke(Color.white, lineWidth: 4).frame(width: 72, height: 72)
+                        if camera.isRecording {
+                            RoundedRectangle(cornerRadius: 6).fill(Color.red).frame(width: 30, height: 30)
+                        } else {
+                            Circle().fill(Color.red).frame(width: 58, height: 58)
+                        }
                     }
                 }
+                .disabled(saving)
+                .accessibilityLabel(camera.isRecording ? "Stop" : "Record")
             }
-        } label: {
-            Text("Stand")
+        }
+        .padding(.vertical, 10)
+        .background(Color.black)
+        .environment(\.colorScheme, .dark)
+    }
+
+    // MARK: Settings (music + stand)
+
+    @State private var showSettings = false
+
+    private var settingsSheet: some View {
+        NavigationStack {
+            Form {
+                Section("Music") {
+                    Picker("Song", selection: $songID) {
+                        Text("No music").tag(UUID?.none)
+                        ForEach(store.songs) { s in
+                            Text(s.title).tag(Optional(s.id))
+                        }
+                    }
+                    .disabled(camera.isRecording)
+                }
+                Section {
+                    Text(stand.status)
+                        .foregroundStyle(stand.connected ? Color.green : Color.secondary)
+                    Toggle("Follow me", isOn: $follow)
+                    VStack(alignment: .leading) {
+                        Text("Turn speed \(Int(turnSpeed))%")
+                        Slider(value: $turnSpeed, in: 20...100, step: 10)
+                    }
+                    Toggle("Reverse motor", isOn: $reverseStand)
+                    if tracker.state != .idle {
+                        Button("Stop following") {
+                            tracker.reset()
+                            controller = PanController()
+                            stand.setAuto(0)
+                        }
+                    }
+                } header: {
+                    Text("Stand")
+                } footer: {
+                    Text("Tap yourself in the camera picture to start following. Hold ◀ ▶ to turn the stand by hand. If ▶ turns it left, switch on Reverse motor.")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                Button("Done") { showSettings = false }
+            }
         }
     }
 
@@ -181,7 +230,8 @@ struct RecordView: View {
     private func jogButton(_ speed: Int, icon: String) -> some View {
         Image(systemName: icon)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color.gray.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+            .foregroundStyle(.white)
+            .background(Color.gray.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { _ in stand.jog = speed }
                 .onEnded { _ in stand.jog = 0 })

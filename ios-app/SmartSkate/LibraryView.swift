@@ -43,7 +43,7 @@ struct ElementView: View {
     private var attempts: [Attempt] { store.attempts(label: element) }
 
     var body: some View {
-        HStack(spacing: 0) {
+        VStack(spacing: 0) {
             Group {
                 if let ref = playing, let a = store.attempt(ref) {
                     ClipPlayer(attempt: a, song: store.song(a.session.songID))
@@ -54,6 +54,7 @@ struct ElementView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .containerRelativeFrame(.vertical) { length, _ in length * 0.5 }
 
             List {
                 Section {
@@ -73,7 +74,6 @@ struct ElementView: View {
                     }
                 }
             }
-            .frame(width: 300)
         }
         .navigationTitle(element)
         .navigationBarTitleDisplayMode(.inline)

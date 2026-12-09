@@ -44,7 +44,7 @@ Run `xcodegen` again whenever new files are added to the app.
 
 1. Add a song (Songs > +). Put an MP3 or WAV in the Files app first, from AirDrop or iCloud Drive.
 2. Add 2 or 3 sections.
-3. Connect AirPods, hold the phone sideways (camera on the left), Start practice > Record.
+3. Connect AirPods, hold the phone upright, Start practice > Record (big red button at the bottom).
 4. Record for 10 minutes. Change the music at least 10 times: pause, play, sections, repeat. Press Mark a few times.
 5. Stop. Check that:
    - the recording didn't stop or freeze

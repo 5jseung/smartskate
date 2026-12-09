@@ -1,7 +1,9 @@
 import AVFoundation
 import SwiftUI
 
-/// Back camera -> one continuous video file. Every frame also goes to onFrame (tracking will use it).
+/// Back camera -> one continuous video file. Every frame also goes to onFrame (tracking uses it).
+/// The app is portrait. Camera frames stay in the sensor's sideways layout (cheaper than rotating 4K
+/// frames); the video file is marked "rotate 90°" and Vision is told the picture is turned (.right).
 final class CameraRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
     @Published private(set) var isRecording = false
@@ -79,6 +81,7 @@ final class CameraRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutput
                 let settings = self.output.recommendedVideoSettingsForAssetWriter(writingTo: .mov)
                 let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
                 input.expectsMediaDataInRealTime = true
+                input.transform = CGAffineTransform(rotationAngle: .pi / 2)   // play back upright
                 guard w.canAdd(input) else {
                     throw NSError(domain: "SmartSkate", code: 1,
                                   userInfo: [NSLocalizedDescriptionKey: "Couldn't set up the video file."])
@@ -149,8 +152,8 @@ struct CameraPreview: UIViewRepresentable {
     }
 
     func updateUIView(_ view: PreviewView, context: Context) {
-        if let c = view.previewLayer.connection, c.isVideoRotationAngleSupported(0) {
-            c.videoRotationAngle = 0
+        if let c = view.previewLayer.connection, c.isVideoRotationAngleSupported(90) {
+            c.videoRotationAngle = 90   // portrait
         }
     }
 }

@@ -14,10 +14,14 @@ final class PersonTracker: ObservableObject {
     @Published private(set) var box: CGRect?
     @Published private(set) var message = "Tap yourself to start following"
     /// Width / height of the camera picture, so the overlay lines up with the preview.
-    @Published private(set) var aspect: CGFloat = 16.0 / 9.0
+    @Published private(set) var aspect: CGFloat = 9.0 / 16.0
 
     /// Called on the main thread after every tracked frame. nil = not tracking right now.
     var onUpdate: ((CGRect?) -> Void)?
+
+    /// Camera frames arrive sideways; the phone is upright, so the picture is turned right.
+    /// Vision then gives boxes in the upright picture, matching the portrait preview.
+    private let orientation: CGImagePropertyOrientation = .right
 
     // Tuning
     private let minConfidence: Float = 0.3   // below this we treat the target as lost
@@ -87,7 +91,8 @@ final class PersonTracker: ObservableObject {
     private func step(_ pixels: CVPixelBuffer, tap: CGPoint?, reset: Bool, now: Double, epoch: Int) {
         currentEpoch = epoch
         if !aspectSent {
-            let a = CGFloat(CVPixelBufferGetWidth(pixels)) / CGFloat(CVPixelBufferGetHeight(pixels))
+            let w = CGFloat(CVPixelBufferGetWidth(pixels)), h = CGFloat(CVPixelBufferGetHeight(pixels))
+            let a = (orientation == .right || orientation == .left) ? h / w : w / h
             aspectSent = true
             DispatchQueue.main.async { self.aspect = a }
         }
@@ -109,7 +114,7 @@ final class PersonTracker: ObservableObject {
 
         var found: VNDetectedObjectObservation?
         do {
-            try sequence.perform([request], on: pixels, orientation: .up)
+            try sequence.perform([request], on: pixels, orientation: orientation)
             // VNRequest's results, cast down: spelling the type out avoids a compiler crash
             found = (request as VNRequest).results?.first as? VNDetectedObjectObservation
         } catch {
@@ -149,7 +154,7 @@ final class PersonTracker: ObservableObject {
             start = hit
             note = "Following"
         } else {
-            let w: CGFloat = 0.05, h: CGFloat = 0.18
+            let w: CGFloat = 0.09, h: CGFloat = 0.10   // skater-sized in the tall picture
             start = CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h)
                 .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
             note = "No person found there, following that spot"
@@ -195,7 +200,7 @@ final class PersonTracker: ObservableObject {
     private func detectPeople(in pixels: CVPixelBuffer) -> [CGRect] {
         let req = VNDetectHumanRectanglesRequest()
         req.upperBodyOnly = false
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
+        let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation)
         try? handler.perform([req])
         let people = (req as VNRequest).results?.compactMap { $0 as? VNDetectedObjectObservation } ?? []
         return people.map { $0.boundingBox }

@@ -54,7 +54,7 @@ Rules:
 4. No laptop needed. To check the motor without the app: press BOOT, it turns left, right, then back to the middle (light white).
 
 ### Mechanical (side view, top to bottom)
-- phone clamp, fixed to the middle of the platform
+- phone clamp, fixed to the middle of the platform. Phone upright (portrait), camera lens as close to the middle as possible. Upright is taller, so keep the clamp low and the box wide so it does not tip
 - platform (12 cm disc), taped to the bearing's top plate, glued to the servo arm (with a spacer if needed)
 - bearing (10 cm, centre hole >= 4.5 cm), bottom plate taped to the box lid
 - box lid with a 3.5 cm centre hole

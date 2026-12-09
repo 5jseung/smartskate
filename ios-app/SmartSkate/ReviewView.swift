@@ -20,7 +20,7 @@ struct ReviewView: View {
     private var selectedMoment: Moment? { moments.first { $0.id == selected } }
 
     var body: some View {
-        HStack(spacing: 0) {
+        VStack(spacing: 0) {
             VStack(spacing: 8) {
                 VideoPlayer(player: synced.player)
                 TimelineBar(duration: session?.duration ?? 0,
@@ -34,7 +34,7 @@ struct ReviewView: View {
                 .frame(height: 28)
                 .padding(.horizontal)
                 HStack {
-                    Text("Gray = music changes · orange = not labeled · blue = labeled")
+                    Text("Gray = music · orange = not labeled · blue = labeled")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -53,7 +53,8 @@ struct ReviewView: View {
             }
             .padding(.bottom, 8)
 
-            momentsPanel.frame(width: 300)
+            momentsPanel
+                .containerRelativeFrame(.vertical) { length, _ in length * 0.42 }
         }
         .navigationTitle(session?.date.formatted(date: .abbreviated, time: .shortened) ?? "Session")
         .navigationBarTitleDisplayMode(.inline)

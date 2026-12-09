@@ -23,7 +23,7 @@ targets:
         CFBundleDisplayName: SmartSkate
         NSCameraUsageDescription: SmartSkate uses the camera to record your practice.
         NSBluetoothAlwaysUsageDescription: SmartSkate uses Bluetooth to turn the camera stand and get the remote's buttons.
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiresFullScreen: true
         UILaunchScreen: {}
         UIFileSharingEnabled: true
