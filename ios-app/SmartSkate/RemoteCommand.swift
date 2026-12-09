@@ -4,9 +4,11 @@ import Foundation
 /// and passes it to the app over Bluetooth as one code (see firmware/stand-pan).
 ///   >|| play/pause    CH mark          CH- repeat section   CH+ restart song
 ///   |<< previous      >>| next         1-9 play that section
+///   0 follow me (person nearest the middle)               100+ stop following
 /// (- / + and EQ move the stand directly and never reach the app.)
 enum RemoteCommand: Equatable {
     case playPause, mark, repeatSection, previousSection, nextSection, restartSong
+    case followMe, stopFollowing
     case section(Int)   // 1...9
 
     init?(code: UInt8) {
@@ -17,6 +19,8 @@ enum RemoteCommand: Equatable {
         case 4: self = .previousSection
         case 5: self = .nextSection
         case 6: self = .restartSong
+        case 7: self = .followMe
+        case 8: self = .stopFollowing
         case 11...19: self = .section(Int(code) - 10)
         default: return nil
         }

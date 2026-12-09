@@ -18,6 +18,7 @@
 // (Library Manager, by shirriff / Arduino-IRremote).
 //   >|| play/pause    CH mark          CH- repeat section   CH+ restart song
 //   |<< previous      >>| next         1-9 play that section
+//   0 follow me (picks the person nearest the middle)    100+ stop following
 //   - / + turn the stand by hand (hold)    EQ back to the middle
 //
 // Arduino IDE: ESP32 core 3.3.13 (not 4.0), board "ESP32S3 Dev Module",
@@ -66,6 +67,7 @@ const Key KEYS[] = {
   {0x0C, 11, "section 1"}, {0x18, 12, "section 2"}, {0x5E, 13, "section 3"},
   {0x08, 14, "section 4"}, {0x1C, 15, "section 5"}, {0x5A, 16, "section 6"},
   {0x42, 17, "section 7"}, {0x52, 18, "section 8"}, {0x4A, 19, "section 9"},
+  {0x16, 7, "follow me"}, {0x19, 8, "stop following"},
 };
 const uint8_t IR_VOL_DOWN = 0x07, IR_VOL_UP = 0x15, IR_EQ = 0x09;
 int remoteJog = 0;

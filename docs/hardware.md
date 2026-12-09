@@ -79,6 +79,8 @@ The IR receiver has 3 pins. On a small board they're labeled (S or OUT, + or VCC
 | CH+ | restart song |
 | \|<< / >>\| | previous / next section |
 | 1 - 9 | play section 1-9 (in order of where they start in the song) |
+| 0 | follow me (the person nearest the middle of the picture) |
+| 100+ | stop following |
 | - / + (hold) | turn the stand by hand |
 | EQ | stand back to the middle |
 

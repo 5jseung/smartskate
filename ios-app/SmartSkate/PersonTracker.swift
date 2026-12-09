@@ -45,6 +45,7 @@ final class PersonTracker: ObservableObject {
     private var lastRun: Double = 0
     private var pendingTap: CGPoint?
     private var resetRequested = false
+    private var pendingCentral = false
     private var epoch = 0                    // goes up on every reset; results from before a reset are ignored
 
     // Only touched on `queue`
@@ -63,8 +64,14 @@ final class PersonTracker: ObservableObject {
         lock.lock(); pendingTap = p; lock.unlock()
     }
 
+    /// Remote "0": follow whoever is nearest the middle of the picture (for when I'm on the ice
+    /// and can't tap the screen). If nobody is found, nothing changes.
+    func pickCentral() {
+        lock.lock(); pendingTap = nil; pendingCentral = true; lock.unlock()
+    }
+
     func reset() {
-        lock.lock(); pendingTap = nil; resetRequested = true; epoch += 1; lock.unlock()
+        lock.lock(); pendingTap = nil; pendingCentral = false; resetRequested = true; epoch += 1; lock.unlock()
         box = nil
         state = .idle
         message = "Tap yourself to start following"
@@ -80,6 +87,8 @@ final class PersonTracker: ObservableObject {
         lastRun = now
         let tap = pendingTap
         pendingTap = nil
+        let central = pendingCentral
+        pendingCentral = false
         let doReset = resetRequested
         resetRequested = false
         let myEpoch = epoch
@@ -90,7 +99,7 @@ final class PersonTracker: ObservableObject {
             return
         }
         queue.async {
-            self.step(pixels, tap: tap, reset: doReset, now: now, epoch: myEpoch)
+            self.step(pixels, tap: tap, central: central, reset: doReset, now: now, epoch: myEpoch)
             self.lock.lock(); self.busy = false; self.lock.unlock()
         }
     }
@@ -99,7 +108,7 @@ final class PersonTracker: ObservableObject {
 
     private var currentEpoch = 0
 
-    private func step(_ pixels: CVPixelBuffer, tap: CGPoint?, reset: Bool, now: Double, epoch: Int) {
+    private func step(_ pixels: CVPixelBuffer, tap: CGPoint?, central: Bool, reset: Bool, now: Double, epoch: Int) {
         currentEpoch = epoch
         if !aspectSent {
             let w = CGFloat(CVPixelBufferGetWidth(pixels)), h = CGFloat(CVPixelBufferGetHeight(pixels))
@@ -116,6 +125,15 @@ final class PersonTracker: ObservableObject {
         if let tap {
             pickPerson(near: tap, in: pixels, now: now)
             return
+        }
+        if central {
+            let middle = CGPoint(x: 0.5, y: 0.5)
+            if let r = detectPeople(in: pixels).min(by: { distance($0, middle) < distance($1, middle) }) {
+                startTracking(r, now: now)
+                publish(.tracking, box: r, message: "Following (remote)")
+                return
+            }
+            DispatchQueue.main.async { self.message = "Remote: no one found, try again" }
         }
 
         guard let request else {

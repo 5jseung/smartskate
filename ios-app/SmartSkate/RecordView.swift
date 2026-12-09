@@ -337,6 +337,13 @@ struct RecordView: View {
         case .previousSection: if let song { music.previousSection(in: song) }
         case .nextSection: if let song { music.nextSection(in: song) }
         case .restartSong: music.restartSong()
+        case .followMe:
+            controller = PanController()
+            tracker.pickCentral()
+        case .stopFollowing:
+            tracker.reset()
+            controller = PanController()
+            stand.setAuto(0)
         case .section(let n):
             guard let song else { return }
             let sections = song.sections.sorted { $0.start < $1.start }
