@@ -110,7 +110,8 @@ final class PersonTracker: ObservableObject {
         var found: VNDetectedObjectObservation?
         do {
             try sequence.perform([request], on: pixels, orientation: .up)
-            found = request.results?.first
+            // VNRequest's results, cast down: spelling the type out avoids a compiler crash
+            found = (request as VNRequest).results?.first as? VNDetectedObjectObservation
         } catch {
             found = nil
         }
@@ -196,7 +197,8 @@ final class PersonTracker: ObservableObject {
         req.upperBodyOnly = false
         let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
         try? handler.perform([req])
-        return (req.results ?? []).map(\.boundingBox)
+        let people = (req as VNRequest).results?.compactMap { $0 as? VNDetectedObjectObservation } ?? []
+        return people.map { $0.boundingBox }
     }
 
     /// Throw away boxes that obviously went wrong (grew to fill the screen, or shrank to nothing).
