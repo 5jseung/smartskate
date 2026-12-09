@@ -14,6 +14,7 @@ struct RecordView: View {
     @AppStorage("follow") private var follow = true
     @AppStorage("turnSpeed") private var turnSpeed = 60.0
     @AppStorage("reverseStand") private var reverseStand = false
+    @AppStorage("frontCamera") private var frontCamera = false
     @State private var controller = PanController()
     @State private var trackLog = TrackLog()
 
@@ -30,6 +31,7 @@ struct RecordView: View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 CameraPreview(session: camera.session)
+                    .id(camera.configGeneration)
                 trackingOverlay
                 topBar
             }
@@ -50,6 +52,8 @@ struct RecordView: View {
                 .presentationDetents([.medium, .large])
         }
         .task {
+            camera.useFront = frontCamera
+            tracker.setMirrored(frontCamera)
             await camera.configure()
             let cam = camera
             music.videoClock = { cam.currentVideoTime() }
@@ -66,6 +70,12 @@ struct RecordView: View {
         }
         .onChange(of: songID) { loadSong() }
         .onChange(of: reverseStand) { stand.reversed = reverseStand }
+        .onChange(of: frontCamera) {
+            camera.switchCamera(front: frontCamera)
+            tracker.setMirrored(frontCamera)
+            controller = PanController()
+            stand.setAuto(0)
+        }
         .onReceive(timer) { _ in
             if camera.isRecording { elapsed = camera.currentVideoTime() ?? 0 }
         }
@@ -205,6 +215,8 @@ struct RecordView: View {
                         Slider(value: $turnSpeed, in: 20...100, step: 10)
                     }
                     Toggle("Reverse motor", isOn: $reverseStand)
+                    Toggle("Selfie camera (for testing)", isOn: $frontCamera)
+                        .disabled(camera.isRecording)
                     if tracker.state != .idle {
                         Button("Stop following") {
                             tracker.reset()
@@ -285,7 +297,10 @@ struct RecordView: View {
     /// Every tracked frame: work out the motor speed, and save the box if recording.
     private func handleTrack(_ box: CGRect?) {
         controller.maxSpeed = turnSpeed
-        let speed = controller.speed(for: box)
+        var speed = controller.speed(for: box)
+        // Selfie camera: the picture is mirrored and the camera faces the other way, so the stand
+        // has to turn the opposite way for the same box position.
+        if frontCamera { speed = -speed }
         stand.setAuto(follow ? speed : 0)
         if let box, camera.isRecording, let t = camera.currentVideoTime() {
             trackLog.add(box, at: t)

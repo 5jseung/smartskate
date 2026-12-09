@@ -21,7 +21,18 @@ final class PersonTracker: ObservableObject {
 
     /// Camera frames arrive sideways; the phone is upright, so the picture is turned right.
     /// Vision then gives boxes in the upright picture, matching the portrait preview.
-    private let orientation: CGImagePropertyOrientation = .right
+    /// The front camera's preview is mirrored like a mirror, so its boxes are mirrored too.
+    private var orientation: CGImagePropertyOrientation {
+        lock.lock(); defer { lock.unlock() }
+        return mirrored ? .leftMirrored : .right
+    }
+    private var mirrored = false
+
+    /// true = front (selfie) camera. Resets the tracking.
+    func setMirrored(_ m: Bool) {
+        lock.lock(); mirrored = m; aspectSent = false; lock.unlock()
+        reset()
+    }
 
     // Tuning
     private let minConfidence: Float = 0.3   // below this we treat the target as lost

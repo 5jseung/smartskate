@@ -8,6 +8,12 @@ final class CameraRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutput
     let session = AVCaptureSession()
     @Published private(set) var isRecording = false
     @Published var error: String?
+    /// Goes up every time the camera is switched, so the preview can rebuild itself.
+    @Published private(set) var configGeneration = 0
+
+    /// Front camera = selfie mode, for testing while looking at the screen. Set before configure(),
+    /// or call switchCamera(front:).
+    var useFront = false
 
     /// Called for every camera frame, on a background queue.
     var onFrame: ((CMSampleBuffer) -> Void)?
@@ -43,11 +49,7 @@ final class CameraRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutput
         if !configured {
             session.beginConfiguration()
             session.sessionPreset = session.canSetSessionPreset(.hd4K3840x2160) ? .hd4K3840x2160 : .high
-            if let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-               let input = try? AVCaptureDeviceInput(device: device),
-               session.canAddInput(input) {
-                session.addInput(input)
-            }
+            addCameraInput()
             output.alwaysDiscardsLateVideoFrames = false
             output.setSampleBufferDelegate(self, queue: frameQueue)
             if session.canAddOutput(output) { session.addOutput(output) }
@@ -58,6 +60,37 @@ final class CameraRecorder: NSObject, ObservableObject, AVCaptureVideoDataOutput
             configured = true
         }
         if !session.isRunning { session.startRunning() }
+    }
+
+    private func addCameraInput() {
+        let position: AVCaptureDevice.Position = useFront ? .front : .back
+        if let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
+           let input = try? AVCaptureDeviceInput(device: device),
+           session.canAddInput(input) {
+            session.addInput(input)
+        }
+    }
+
+    /// Swap between the back camera and the front (selfie) camera. Not while recording.
+    func switchCamera(front: Bool) {
+        guard front != useFront, !isRecording else { return }
+        useFront = front
+        sessionQueue.async {
+            guard self.configured else { return }
+            self.session.beginConfiguration()
+            for input in self.session.inputs { self.session.removeInput(input) }
+            if !front, self.session.canSetSessionPreset(.hd4K3840x2160) {
+                self.session.sessionPreset = .hd4K3840x2160
+            } else {
+                self.session.sessionPreset = .high      // the front camera can't do 4K on every phone
+            }
+            self.addCameraInput()
+            if let c = self.output.connection(with: .video), c.isVideoRotationAngleSupported(0) {
+                c.videoRotationAngle = 0
+            }
+            self.session.commitConfiguration()
+            DispatchQueue.main.async { self.configGeneration += 1 }
+        }
     }
 
     func shutdown() {
@@ -148,6 +181,9 @@ struct CameraPreview: UIViewRepresentable {
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspect
         view.backgroundColor = .black
+        if let c = view.previewLayer.connection, c.isVideoRotationAngleSupported(90) {
+            c.videoRotationAngle = 90   // portrait
+        }
         return view
     }
 
