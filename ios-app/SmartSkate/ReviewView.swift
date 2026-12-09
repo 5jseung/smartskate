@@ -78,7 +78,7 @@ struct ReviewView: View {
 
                 Text("Moments (\(moments.count))").font(.headline).padding(.top, 4)
                 if moments.isEmpty {
-                    Text("No moments. Press Mark (or hold A on the wristband) while recording. Jumps, spins and falls are also marked automatically when the stand is following you.")
+                    Text("No moments. Press Mark (or CH on the remote) while recording. Jumps, spins and falls are also marked automatically when the stand is following you.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -138,7 +138,7 @@ struct MomentRow: View {
     private var icon: String {
         switch moment.source {
         case .manual: return "hand.tap"
-        case .wrist: return "applewatch"
+        case .remote, .wrist: return "av.remote"
         case .auto: return "wand.and.stars"
         }
     }

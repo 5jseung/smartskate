@@ -10,6 +10,7 @@ ESP32-S3 sketches. Arduino IDE.
 3. Tools menu:
    - Board: **ESP32S3 Dev Module**
    - Partition Scheme: **Huge APP (3MB No OTA/1MB SPIFFS)** (the Bluetooth library is too big for the default)
+5. Library Manager: install **IRremote** (for the remote).
    - Port: the ESP32 (shows up after plugging it in)
 4. The board has two USB-C ports. Use the one labeled **COM** or **UART**. If you use the one labeled **USB**, set Tools > USB CDC On Boot > Enabled, or the Serial Monitor stays empty.
 
@@ -61,10 +62,10 @@ Press the **BOOT** button on the ESP32: it turns left, right, then back to the m
 
 Board light: blue blinking = waiting for the app, green = app connected, white = self-test.
 
-## wrist-buttons (week 5)
+## IR remote
 
-The wristband: 3 buttons → Bluetooth → app. Wiring and button meanings in `docs/hardware.md`.
+Needs one extra library: Arduino IDE > Library Manager, search **IRremote**, install the one by "shirriff, z3t0, ArminJo".
 
-Test: upload, open Serial Monitor, press each button. It prints `button A press`, `button A hold`, etc. Then open the app's record screen: the bottom should say "Wrist connected" and the buttons control the music.
+IR receiver: OUT → pin 10, VCC → **3V3**, GND → GND. Buttons and wiring in `docs/hardware.md`.
 
-One ESP32 can run either stand-pan or wrist-buttons, not both. For both at once, the wristband needs its own board (ESP32-C3 SuperMini).
+Test: open Serial Monitor and press buttons on the remote. Each one prints, e.g. `remote: next section`. `-` and `+` turn the stand while held, EQ centres it.

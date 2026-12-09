@@ -3,11 +3,13 @@ import Foundation
 
 /// Bluetooth link to the stand's ESP32 (firmware/stand-pan).
 /// Sends one byte, the pan speed (-100...100, + = turn right), 20 times a second.
+/// Also receives the IR remote's buttons, which the stand passes on.
 /// The stand stops by itself if it hears nothing for 300 ms, so if the app closes or
 /// crashes the motor stops.
 final class StandLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     static let serviceUUID = CBUUID(string: "6E400010-5A7E-4B1E-9C1D-000000000001")
     static let panUUID = CBUUID(string: "6E400011-5A7E-4B1E-9C1D-000000000001")
+    static let remoteUUID = CBUUID(string: "6E400012-5A7E-4B1E-9C1D-000000000001")
 
     @Published private(set) var connected = false
     @Published private(set) var status = "Stand off"
@@ -17,6 +19,9 @@ final class StandLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBP
     var jog = 0
     /// Flip if the stand turns the wrong way.
     var reversed = false
+    /// A remote button was pressed (called on the main thread).
+    var onRemote: ((RemoteCommand) -> Void)?
+    private var lastRemoteSeq: UInt8?
 
     private var auto = 0
     private var autoTime = Date.distantPast
@@ -123,14 +128,28 @@ final class StandLink: NSObject, ObservableObject, CBCentralManagerDelegate, CBP
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let service = peripheral.services?.first(where: { $0.uuid == Self.serviceUUID }) else { return }
-        peripheral.discoverCharacteristics([Self.panUUID], for: service)
+        peripheral.discoverCharacteristics([Self.panUUID, Self.remoteUUID], for: service)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         pan = service.characteristics?.first { $0.uuid == Self.panUUID }
+        if let remote = service.characteristics?.first(where: { $0.uuid == Self.remoteUUID }) {
+            lastRemoteSeq = nil
+            peripheral.setNotifyValue(true, for: remote)
+        }
         if pan != nil {
             connected = true
             status = "Stand connected"
         }
+    }
+
+    /// Remote button: 2 bytes, the command code and a counter (so a press that arrives twice counts once).
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == Self.remoteUUID,
+              let data = characteristic.value, data.count >= 2 else { return }
+        let bytes = [UInt8](data)
+        if bytes[1] == lastRemoteSeq { return }
+        lastRemoteSeq = bytes[1]
+        if let command = RemoteCommand(code: bytes[0]) { onRemote?(command) }
     }
 }

@@ -13,12 +13,22 @@
 // Light on the board: blue blinking = waiting for the app, green = app connected,
 // white = self-test running.
 //
+// IR remote (the "Car MP3" one): an IR receiver on pin 10 picks up the buttons and the stand
+// passes them to the app over the same Bluetooth link. Needs the "IRremote" library
+// (Library Manager, by shirriff / Arduino-IRremote).
+//   >|| play/pause    CH mark          CH- repeat section   CH+ restart song
+//   |<< previous      >>| next         1-9 play that section
+//   - / + turn the stand by hand (hold)    EQ back to the middle
+//
 // Arduino IDE: ESP32 core 3.3.13 (not 4.0), board "ESP32S3 Dev Module",
 // Partition Scheme "Huge APP (3MB No OTA/1MB SPIFFS)".
 
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
+#include <BLE2902.h>
+#define DECODE_NEC          // the car MP3 remote uses NEC, skip the other protocols
+#include <IRremote.hpp>
 
 // ---------- pick the motor ----------
 #define MOTOR_SERVO 1
@@ -28,6 +38,7 @@
 // ---------- pins ----------
 const int SERVO_PIN = 4;                    // servo signal (orange wire)
 const int STEP_PINS[4] = {15, 16, 17, 18};  // ULN2003 IN1..IN4
+const int IR_PIN = 10;                      // IR receiver OUT
 
 // ---------- motion limits ----------
 #if MOTOR == MOTOR_SERVO
@@ -42,6 +53,23 @@ const unsigned long TIMEOUT_MS = 300;
 // ---------- bluetooth ----------
 #define SERVICE_UUID "6E400010-5A7E-4B1E-9C1D-000000000001"
 #define PAN_UUID     "6E400011-5A7E-4B1E-9C1D-000000000001"
+#define REMOTE_UUID  "6E400012-5A7E-4B1E-9C1D-000000000001"   // remote buttons -> app
+
+BLECharacteristic* remoteChar;
+uint8_t remoteSeq = 0;
+
+// Car MP3 remote button codes -> what the app should do
+struct Key { uint8_t ir; uint8_t app; const char* name; };
+const Key KEYS[] = {
+  {0x43, 1, "play/pause"}, {0x46, 2, "mark"}, {0x45, 3, "repeat section"},
+  {0x44, 4, "previous section"}, {0x40, 5, "next section"}, {0x47, 6, "restart song"},
+  {0x0C, 11, "section 1"}, {0x18, 12, "section 2"}, {0x5E, 13, "section 3"},
+  {0x08, 14, "section 4"}, {0x1C, 15, "section 5"}, {0x5A, 16, "section 6"},
+  {0x42, 17, "section 7"}, {0x52, 18, "section 8"}, {0x4A, 19, "section 9"},
+};
+const uint8_t IR_VOL_DOWN = 0x07, IR_VOL_UP = 0x15, IR_EQ = 0x09;
+int remoteJog = 0;
+unsigned long remoteJogUntil = 0;
 
 volatile int appSpeed = 0;          // -100..100 from the app, + = turn right
 volatile unsigned long lastCommand = 0;
@@ -161,6 +189,42 @@ void showStatus(unsigned long now) {
 #endif
 }
 
+// Remote buttons. Most go to the app; - / + / EQ move the stand directly.
+void readRemote(unsigned long now) {
+  if (!IrReceiver.decode()) return;
+  uint8_t code = IrReceiver.decodedIRData.command;
+  bool repeat = IrReceiver.decodedIRData.flags & IRDATA_FLAGS_IS_REPEAT;
+  bool known = IrReceiver.decodedIRData.protocol == NEC;
+  IrReceiver.resume();
+  if (!known) return;
+
+  // holding - or + keeps sending repeats, so the stand turns while held
+  if (code == IR_VOL_DOWN || code == IR_VOL_UP) {
+    remoteJog = (code == IR_VOL_DOWN) ? -50 : 50;
+    remoteJogUntil = now + 250;
+    return;
+  }
+  if (repeat) return;   // the other buttons count once per press
+  if (code == IR_EQ) { centering = true; testStep = -1; return; }
+
+  static uint8_t lastCode = 0;
+  static unsigned long lastAt = 0;
+  if (code == lastCode && now - lastAt < 300) return;   // same press seen twice
+  lastCode = code;
+  lastAt = now;
+
+  for (const Key& k : KEYS) {
+    if (k.ir != code) continue;
+    remoteSeq++;
+    uint8_t packet[2] = {k.app, remoteSeq};
+    remoteChar->setValue(packet, 2);
+    if (connected) remoteChar->notify();
+    Serial.printf("remote: %s%s\n", k.name, connected ? "" : " (app not connected)");
+    return;
+  }
+  Serial.printf("remote: unknown button 0x%02X\n", code);
+}
+
 void readSerial() {
   while (Serial.available()) {
     char ch = Serial.read();
@@ -184,7 +248,12 @@ void setup() {
   BLECharacteristic* pan = service->createCharacteristic(
       PAN_UUID, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
   pan->setCallbacks(new PanCallbacks());
+  remoteChar = service->createCharacteristic(
+      REMOTE_UUID, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  remoteChar->addDescriptor(new BLE2902());
   service->start();
+
+  IrReceiver.begin(IR_PIN);
 
   BLEAdvertising* adv = BLEDevice::getAdvertising();
   adv->addServiceUUID(SERVICE_UUID);
@@ -202,16 +271,18 @@ void loop() {
   motorRun();
 
   unsigned long now = millis();
+  readRemote(now);
   if (now - lastUpdate < 10) return;   // update motion 100x a second
   float dt = (now - lastUpdate) / 1000.0;
   lastUpdate = now;
 
   showStatus(now);
 
-  // which speed wins: self-test > centering > serial > app
+  // which speed wins: self-test > centering > remote - / + > serial > app
   bool timedOut = (now - lastCommand) > TIMEOUT_MS;
   float speed = timedOut ? 0 : appSpeed;     // watchdog
   if (manualSpeed != 0) speed = manualSpeed;
+  if (now < remoteJogUntil) speed = remoteJog;
   if (centering) {
     if (fabs(angle) < 1) { centering = false; speed = 0; }
     else speed = angle > 0 ? -30 : 30;

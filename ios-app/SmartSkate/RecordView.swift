@@ -9,7 +9,6 @@ struct RecordView: View {
     @StateObject private var music = MusicEngine()
     @StateObject private var tracker = PersonTracker()
     @StateObject private var stand = StandLink()
-    @StateObject private var wrist = WristLink()
 
     @AppStorage("follow") private var follow = true
     @AppStorage("turnSpeed") private var turnSpeed = 60.0
@@ -43,7 +42,7 @@ struct RecordView: View {
                 }
                 VStack {
                     Spacer()
-                    Text("\(tracker.message) · \(stand.status) · \(wrist.status)")
+                    Text("\(tracker.message) · \(stand.status)")
                         .font(.caption)
                         .foregroundStyle(.white)
                         .padding(6)
@@ -64,8 +63,7 @@ struct RecordView: View {
             tracker.onUpdate = { box in handleTrack(box) }
             stand.reversed = reverseStand
             stand.start()
-            wrist.onCommand = { handleWrist($0) }
-            wrist.start()
+            stand.onRemote = { handleRemote($0) }
             if songID == nil {
                 songID = store.songs.first?.id
                 loadSong()
@@ -78,8 +76,7 @@ struct RecordView: View {
         }
         .onDisappear {
             stand.stop()
-            wrist.onCommand = nil
-            wrist.stop()
+            stand.onRemote = nil
             camera.onFrame = nil
             tracker.onUpdate = nil
             tracker.reset()
@@ -266,14 +263,19 @@ struct RecordView: View {
         marks.append(Moment(time: t, start: max(0, t - 5), end: t + 1, source: source))
     }
 
-    private func handleWrist(_ command: WristCommand) {
+    /// IR remote buttons (via the stand).
+    private func handleRemote(_ command: RemoteCommand) {
         switch command {
         case .playPause: music.togglePlay()
-        case .mark: if camera.isRecording { mark(from: .wrist) }
+        case .mark: if camera.isRecording { mark(from: .remote) }
         case .repeatSection: music.repeatSection()
         case .previousSection: if let song { music.previousSection(in: song) }
         case .nextSection: if let song { music.nextSection(in: song) }
         case .restartSong: music.restartSong()
+        case .section(let n):
+            guard let song else { return }
+            let sections = song.sections.sorted { $0.start < $1.start }
+            if n >= 1 && n <= sections.count { music.playSection(sections[n - 1]) }
         }
     }
 

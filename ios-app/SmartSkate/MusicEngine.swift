@@ -72,7 +72,7 @@ final class MusicEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    /// Wristband C: the section after the current one (or after where the song is now).
+    /// Remote >>|: the section after the current one (or after where the song is now).
     func nextSection(in song: Song) {
         let sections = song.sections.sorted { $0.start < $1.start }
         guard !sections.isEmpty else { return }
@@ -84,7 +84,7 @@ final class MusicEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    /// Wristband B hold: the section before the current one.
+    /// Remote |<<: the section before the current one.
     func previousSection(in song: Song) {
         let sections = song.sections.sorted { $0.start < $1.start }
         guard !sections.isEmpty else { return }
@@ -96,7 +96,7 @@ final class MusicEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    /// Wristband C hold: the whole song from the top.
+    /// Remote CH+: the whole song from the top.
     func restartSong() {
         guard let p = player else { return }
         p.currentTime = 0

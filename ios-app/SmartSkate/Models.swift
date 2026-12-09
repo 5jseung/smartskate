@@ -28,7 +28,8 @@ struct MusicEvent: Codable, Hashable {
 }
 
 enum MomentSource: String, Codable {
-    case manual, auto, wrist
+    case manual, auto, remote
+    case wrist   // old sessions only (from before the IR remote)
 }
 
 struct Moment: Codable, Identifiable, Hashable {
