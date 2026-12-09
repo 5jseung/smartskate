@@ -79,7 +79,7 @@ int manualSpeed = 0;                // from serial monitor
 bool centering = false;
 
 // self-test (BOOT button): go to each of these angles in turn
-const int BOOT_PIN = 0;
+const int SELFTEST_BUTTON = 0;
 const float TEST_STOPS[3] = {-40, 40, 0};
 int testStep = -1;                  // -1 = not testing
 
@@ -163,7 +163,7 @@ void motorRun() {
 
 void readBootButton() {
   static bool wasDown = false;
-  bool down = digitalRead(BOOT_PIN) == LOW;
+  bool down = digitalRead(SELFTEST_BUTTON) == LOW;
   if (down && !wasDown && testStep < 0) {
     testStep = 0;
     centering = false;
@@ -237,7 +237,7 @@ void readSerial() {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(BOOT_PIN, INPUT_PULLUP);
+  pinMode(SELFTEST_BUTTON, INPUT_PULLUP);
   motorSetup();
   motorWrite(0);
 
