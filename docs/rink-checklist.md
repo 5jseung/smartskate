@@ -13,7 +13,7 @@
 1. Put the stand on a flat, steady spot at the boards, FRONT mark facing the ice. No phone yet.
 2. Battery pack switch ON (servo power).
 3. Power bank ON / cable into the ESP32's COM port. Board light blinks blue, servo goes to the middle.
-4. Quick check: press `-` / `+` on the remote, the platform turns. `EQ` brings it back to the middle.
+4. Quick check: press `8` / `9` on the remote, the platform turns left / right. `EQ` brings it back to the middle.
 5. Phone into the clamp, upright, back camera facing the ice.
 6. AirPods on and connected.
 7. Open SmartSkate > Start practice. Board light turns green, picture says "Stand connected".
@@ -26,7 +26,7 @@
 1. Press the big red Record button. Skate out.
 2. Skate out, press `0` on the remote: it looks for my colours anywhere in the picture and says
    "got you" when it has me. If it can't see me it turns the stand slowly to look around.
-3. Music: `>||` play/pause, `|<<` `>>|` sections, `1`-`9` jump to a section, `CH-` repeat, `CH+` restart song.
+3. Music: `>||` play/pause, `|<<` `>>|` sections, `1`-`7` jump to a section, `CH-` repeat, `CH+` restart song.
 4. `CH` = Mark after an element (jumps, spins, falls are also marked automatically).
 5. If it grabs another skater it should notice within a couple of seconds and say "wrong person,
    looking again" by itself. If it stays on them anyway: `100+`, then `0`.
