@@ -17,7 +17,8 @@ struct RecordView: View {
     @AppStorage("frontCamera") private var frontCamera = false
     @AppStorage("voiceCues") private var voiceCues = true
     @AppStorage("sweepToSearch") private var sweepToSearch = true
-    @AppStorage("sectionCountdown") private var sectionCountdown = true
+    @State private var delayArmed = false      // 100+ pressed: the next music button waits 3 s
+    @State private var delayArmedAt = Date.distantPast
     @State private var countdownTask: Task<Void, Never>?
     @State private var countdownLeft: Int?
     /// How fast the stand turns while looking around for me.
@@ -92,6 +93,7 @@ struct RecordView: View {
         }
         .onDisappear {
             cancelCountdown()
+            delayArmed = false
             stand.stop()
             stand.onRemote = nil
             camera.onFrame = nil
@@ -112,6 +114,14 @@ struct RecordView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(.black.opacity(0.6), in: Capsule())
+            }
+            if delayArmed && countdownLeft == nil {
+                Label("Next button waits 3 s", systemImage: "timer")
+                    .font(.caption)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.orange.opacity(0.8), in: Capsule())
             }
             if let n = countdownLeft {
                 Text("\(n)")
@@ -236,7 +246,6 @@ struct RecordView: View {
                     Toggle("Reverse motor", isOn: $reverseStand)
                     Toggle("Look around when lost", isOn: $sweepToSearch)
                     Toggle("Say it in my AirPods", isOn: $voiceCues)
-                    Toggle("Remote 1-7: count down 3 s first", isOn: $sectionCountdown)
                     Toggle("Selfie camera (for testing)", isOn: $frontCamera)
                         .disabled(camera.isRecording)
                     if tracker.state != .idle {
@@ -384,9 +393,31 @@ struct RecordView: View {
     }
 
     /// IR remote buttons (via the stand).
+    /// 100+ arms a 3 s wait: the next music button then runs after "3, 2, 1".
+    /// Mark and follow buttons always happen straight away and don't use up the wait.
     private func handleRemote(_ command: RemoteCommand) {
-        // Any other music button cancels a countdown that's still going.
-        if case .section = command {} else if case .mark = command {} else { cancelCountdown() }
+        if command == .delayNext {
+            cancelCountdown()
+            delayArmed.toggle()
+            delayArmedAt = Date()
+            tracker.voice.sayNow(delayArmed ? "wait on" : "wait off")
+            return
+        }
+        if command.isMusic {
+            cancelCountdown()   // a new music button replaces a countdown that's still going
+            if delayArmed && Date().timeIntervalSince(delayArmedAt) < 60 {
+                delayArmed = false
+                // pause first if this button is going to start music, so I can hear the count
+                let pausing = command == .playPause && music.isPlaying
+                startCountdown(pauseFirst: !pausing) { perform(command) }
+                return
+            }
+            delayArmed = false
+        }
+        perform(command)
+    }
+
+    private func perform(_ command: RemoteCommand) {
         switch command {
         case .playPause: music.togglePlay()
         case .mark: if camera.isRecording { mark(from: .remote) }
@@ -401,24 +432,20 @@ struct RecordView: View {
             tracker.stopFollowing()
             controller.relax()
             stand.setAuto(0)
+        case .delayNext:
+            break
         case .section(let n):
             guard let song else { return }
             let sections = song.sections.sorted { $0.start < $1.start }
             guard n >= 1 && n <= sections.count else { return }
-            let section = sections[n - 1]
-            if sectionCountdown {
-                startCountdown { music.playSection(section) }
-            } else {
-                music.playSection(section)
-            }
+            music.playSection(sections[n - 1])
         }
     }
 
-    /// Remote 1-7: stop the music, say "3, 2, 1" in the AirPods (and show it on screen),
-    /// then start the section. Time to get into my starting position.
-    private func startCountdown(then start: @escaping () -> Void) {
+    /// "3, 2, 1" in the AirPods (and big on screen), then do it. Time to get into position.
+    private func startCountdown(pauseFirst: Bool, then start: @escaping () -> Void) {
         cancelCountdown()
-        if music.isPlaying { music.pause() }
+        if pauseFirst && music.isPlaying { music.pause() }
         countdownTask = Task { @MainActor in
             for n in [3, 2, 1] {
                 countdownLeft = n

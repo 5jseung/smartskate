@@ -150,7 +150,7 @@ final class PersonTracker: ObservableObject {
         lock.lock(); pendingTap = nil; pendingPickMe = true; lock.unlock()
     }
 
-    /// Remote "100+": stop following, but keep remembering what I look like.
+    /// Remote "200+": stop following, but keep remembering what I look like.
     func stopFollowing() {
         lock.lock(); pendingTap = nil; pendingPickMe = false; resetRequested = true; epoch += 1; lock.unlock()
         voice.reset()

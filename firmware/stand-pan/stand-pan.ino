@@ -18,7 +18,7 @@
 // (Library Manager, by shirriff / Arduino-IRremote).
 //   >|| play/pause    CH mark          CH- repeat section   CH+ restart song
 //   |<< previous      >>| next         1-7 play that section
-//   0 follow me (picks the person nearest the middle)    100+ stop following
+//   0 follow me    200+ stop following    100+ the next music button waits 3 s ("3, 2, 1")
 //   8 / 9 or - / + turn the stand left / right (tap = small turn, hold = keeps turning)
 //   EQ back to the middle. These work even when the app isn't open (handy for checking the motor).
 //
@@ -68,7 +68,7 @@ const Key KEYS[] = {
   {0x0C, 11, "section 1"}, {0x18, 12, "section 2"}, {0x5E, 13, "section 3"},
   {0x08, 14, "section 4"}, {0x1C, 15, "section 5"}, {0x5A, 16, "section 6"},
   {0x42, 17, "section 7"},
-  {0x16, 7, "follow me"}, {0x19, 8, "stop following"},
+  {0x16, 7, "follow me"}, {0x0D, 8, "stop following"}, {0x19, 9, "wait 3 s before the next button"},
 };
 const uint8_t IR_VOL_DOWN = 0x07, IR_VOL_UP = 0x15, IR_EQ = 0x09;
 const uint8_t IR_8 = 0x52, IR_9 = 0x4A;   // 8 = turn left, 9 = turn right

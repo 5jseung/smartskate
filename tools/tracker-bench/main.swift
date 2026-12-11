@@ -250,7 +250,7 @@ if drill {
     steps = [
         (2.0, "tap yourself in the middle of the picture (enrolling)", "",
               { tracker.pick(at: CGPoint(x: 0.5, y: 0.5)) }),
-        (seconds * 0.45, "remote 100+ (stop following)", "", { tracker.stopFollowing() }),
+        (seconds * 0.45, "remote 200+ (stop following)", "", { tracker.stopFollowing() }),
         (seconds * 0.55, "remote 0 (find me by my colours)", "", { tracker.pickMe() })
     ]
 }
