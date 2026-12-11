@@ -26,7 +26,7 @@
 1. Press the big red Record button. Skate out.
 2. Skate out, press `0` on the remote: it looks for my colours anywhere in the picture and says
    "got you" when it has me. If it can't see me it turns the stand slowly to look around.
-3. Music: `>||` play/pause, `|<<` `>>|` sections, `1`-`7` jump to a section, `CH-` repeat, `CH+` restart song.
+3. Music: `>||` play/pause, `|<<` `>>|` sections, `1`-`7` jump to a section (after a "3, 2, 1" countdown), `CH-` repeat, `CH+` restart song.
 4. `CH` = Mark after an element (jumps, spins, falls are also marked automatically).
 5. If it grabs another skater it should notice within a couple of seconds and say "wrong person,
    looking again" by itself. If it stays on them anyway: `100+`, then `0`.

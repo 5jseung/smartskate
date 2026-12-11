@@ -33,6 +33,19 @@ final class TrackerVoice {
         synth.speak(u)
     }
 
+    /// Say it right now, ignoring the gap rules and the on/off switch (the music countdown uses this:
+    /// "3", "2", "1" a second apart would otherwise be dropped).
+    func sayNow(_ phrase: String) {
+        DispatchQueue.main.async {
+            let u = AVSpeechUtterance(string: phrase)
+            u.rate = 0.5
+            u.postUtteranceDelay = 0
+            self.synth.speak(u)
+            self.lastPhrase = phrase
+            self.lastAt = Date()
+        }
+    }
+
     /// After a stop, so the next cue isn't held back by the gap rules.
     func reset() {
         DispatchQueue.main.async {
