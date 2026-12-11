@@ -3,9 +3,9 @@ import Foundation
 /// A button on the IR remote (the "Car MP3" one). The stand's IR receiver picks it up
 /// and passes it to the app over Bluetooth as one code (see firmware/stand-pan).
 ///   >|| play/pause    CH mark          CH- repeat section   CH+ restart song
-///   |<< previous      >>| next         1-9 play that section
+///   |<< previous      >>| next         1-7 play that section
 ///   0 follow me (person nearest the middle)               100+ stop following
-/// (- / + and EQ move the stand directly and never reach the app.)
+/// (8 / 9, - / + and EQ move the stand directly and never reach the app.)
 enum RemoteCommand: Equatable {
     case playPause, mark, repeatSection, previousSection, nextSection, restartSong
     case followMe, stopFollowing

@@ -78,7 +78,8 @@ The IR receiver has 3 pins. On a small board they're labeled (S or OUT, + or VCC
 | CH- | repeat section |
 | CH+ | restart song |
 | \|<< / >>\| | previous / next section |
-| 1 - 9 | play section 1-9 (in order of where they start in the song) |
+| 1 - 7 | play section 1-7 (in order of where they start in the song) |
+| 8 / 9 | turn the stand left / right (tap = small step, hold = keeps turning). Works without the app |
 | 0 | follow me (the person nearest the middle of the picture) |
 | 100+ | stop following |
 | - / + (hold) | turn the stand by hand |

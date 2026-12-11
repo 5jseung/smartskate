@@ -17,9 +17,10 @@
 // passes them to the app over the same Bluetooth link. Needs the "IRremote" library
 // (Library Manager, by shirriff / Arduino-IRremote).
 //   >|| play/pause    CH mark          CH- repeat section   CH+ restart song
-//   |<< previous      >>| next         1-9 play that section
+//   |<< previous      >>| next         1-7 play that section
 //   0 follow me (picks the person nearest the middle)    100+ stop following
-//   - / + turn the stand by hand (hold)    EQ back to the middle
+//   8 / 9 or - / + turn the stand left / right (tap = small turn, hold = keeps turning)
+//   EQ back to the middle. These work even when the app isn't open (handy for checking the motor).
 //
 // Arduino IDE: ESP32 core 3.3.13 (not 4.0), board "ESP32S3 Dev Module",
 // Partition Scheme "Huge APP (3MB No OTA/1MB SPIFFS)".
@@ -66,10 +67,11 @@ const Key KEYS[] = {
   {0x44, 4, "previous section"}, {0x40, 5, "next section"}, {0x47, 6, "restart song"},
   {0x0C, 11, "section 1"}, {0x18, 12, "section 2"}, {0x5E, 13, "section 3"},
   {0x08, 14, "section 4"}, {0x1C, 15, "section 5"}, {0x5A, 16, "section 6"},
-  {0x42, 17, "section 7"}, {0x52, 18, "section 8"}, {0x4A, 19, "section 9"},
+  {0x42, 17, "section 7"},
   {0x16, 7, "follow me"}, {0x19, 8, "stop following"},
 };
 const uint8_t IR_VOL_DOWN = 0x07, IR_VOL_UP = 0x15, IR_EQ = 0x09;
+const uint8_t IR_8 = 0x52, IR_9 = 0x4A;   // 8 = turn left, 9 = turn right
 int remoteJog = 0;
 unsigned long remoteJogUntil = 0;
 
@@ -200,10 +202,17 @@ void readRemote(unsigned long now) {
   IrReceiver.resume();
   if (!known) return;
 
-  // holding - or + keeps sending repeats, so the stand turns while held
-  if (code == IR_VOL_DOWN || code == IR_VOL_UP) {
-    remoteJog = (code == IR_VOL_DOWN) ? -50 : 50;
-    remoteJogUntil = now + 250;
+  // 8 / - turn left, 9 / + turn right. A tap turns for 0.6 s (a visible step);
+  // holding keeps sending repeats, so it keeps turning until let go.
+  bool left = (code == IR_8 || code == IR_VOL_DOWN);
+  bool right = (code == IR_9 || code == IR_VOL_UP);
+  if (left || right) {
+    remoteJog = left ? -50 : 50;
+    centering = false;
+    testStep = -1;
+    unsigned long until = now + (repeat ? 250 : 600);
+    if (until > remoteJogUntil || !repeat) remoteJogUntil = until;
+    if (!repeat) Serial.printf("remote: turn %s\n", left ? "left" : "right");
     return;
   }
   if (repeat) return;   // the other buttons count once per press
