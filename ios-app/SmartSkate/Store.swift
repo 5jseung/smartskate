@@ -8,11 +8,12 @@ final class Store: ObservableObject {
     static let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     static let musicDir = docs.appendingPathComponent("Music", isDirectory: true)
     static let videoDir = docs.appendingPathComponent("Videos", isDirectory: true)
+    static let trackDir = docs.appendingPathComponent("Tracks", isDirectory: true)
     private let songsURL = docs.appendingPathComponent("songs.json")
     private let sessionsURL = docs.appendingPathComponent("sessions.json")
 
     init() {
-        for dir in [Store.musicDir, Store.videoDir] {
+        for dir in [Store.musicDir, Store.videoDir, Store.trackDir] {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
         songs = load(songsURL) ?? []
@@ -39,6 +40,7 @@ final class Store: ObservableObject {
 
     static func songURL(_ song: Song) -> URL { musicDir.appendingPathComponent(song.fileName) }
     static func videoURL(_ session: Session) -> URL { videoDir.appendingPathComponent(session.videoFileName) }
+    static func trackURL(_ fileName: String) -> URL { trackDir.appendingPathComponent(fileName) }
 
     // MARK: Songs
 
@@ -67,6 +69,36 @@ final class Store: ObservableObject {
         songs.removeAll { $0.id == song.id }
         write(songs, to: songsURL)
     }
+
+    // MARK: Tracking logs
+
+    /// Boxes and joints from while the session was recorded, about 30 a second.
+    ///
+    /// These live in their own file per session: sessions.json gets rewritten every time I label a
+    /// moment, and a few megabytes of joints per session would make that slow and wear the flash
+    /// for no reason. Sessions recorded before that change keep theirs inline.
+    func track(for session: Session) -> [TrackSample] {
+        if let inline = session.track { return inline }
+        if let cached = trackCache[session.id] { return cached }
+        guard let name = session.trackFile,
+              let data = try? Data(contentsOf: Store.trackURL(name)),
+              let samples = try? JSONDecoder().decode([TrackSample].self, from: data) else { return [] }
+        trackCache[session.id] = samples
+        return samples
+    }
+
+    /// Writes the log beside the video and points the session at it.
+    func saveTrack(_ samples: [TrackSample], for session: inout Session) {
+        guard !samples.isEmpty else { return }
+        let name = session.id.uuidString + ".json"
+        guard let data = try? JSONEncoder().encode(samples) else { return }
+        try? data.write(to: Store.trackURL(name), options: .atomic)
+        session.trackFile = name
+        session.track = nil
+        trackCache[session.id] = samples
+    }
+
+    private var trackCache: [UUID: [TrackSample]] = [:]
 
     // MARK: Sessions
 
@@ -128,6 +160,10 @@ final class Store: ObservableObject {
 
     func deleteSession(_ session: Session) {
         try? FileManager.default.removeItem(at: Store.videoURL(session))
+        if let name = session.trackFile {
+            try? FileManager.default.removeItem(at: Store.trackURL(name))
+        }
+        trackCache[session.id] = nil
         sessions.removeAll { $0.id == session.id }
         write(sessions, to: sessionsURL)
     }

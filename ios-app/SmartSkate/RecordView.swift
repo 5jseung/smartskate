@@ -15,6 +15,10 @@ struct RecordView: View {
     @AppStorage("turnSpeed") private var turnSpeed = 60.0
     @AppStorage("reverseStand") private var reverseStand = false
     @AppStorage("frontCamera") private var frontCamera = false
+    @AppStorage("voiceCues") private var voiceCues = true
+    @AppStorage("sweepToSearch") private var sweepToSearch = true
+    /// How fast the stand turns while looking around for me.
+    private let sweepSpeed = 30
     @State private var controller = PanController()
     @State private var trackLog = TrackLog()
 
@@ -59,7 +63,9 @@ struct RecordView: View {
             music.videoClock = { cam.currentVideoTime() }
             let t = tracker
             camera.onFrame = { buffer in t.process(buffer) }
-            tracker.onUpdate = { box in handleTrack(box) }
+            tracker.onUpdate = { update in handleTrack(update) }
+            tracker.voice.enabled = voiceCues
+            tracker.searchBySweeping = sweepToSearch
             stand.reversed = reverseStand
             stand.start()
             stand.onRemote = { handleRemote($0) }
@@ -70,10 +76,12 @@ struct RecordView: View {
         }
         .onChange(of: songID) { loadSong() }
         .onChange(of: reverseStand) { stand.reversed = reverseStand }
+        .onChange(of: voiceCues) { tracker.voice.enabled = voiceCues }
+        .onChange(of: sweepToSearch) { tracker.searchBySweeping = sweepToSearch }
         .onChange(of: frontCamera) {
             camera.switchCamera(front: frontCamera)
             tracker.setMirrored(frontCamera)
-            controller = PanController()
+            controller.relax()
             stand.setAuto(0)
         }
         .onReceive(timer) { _ in
@@ -215,19 +223,28 @@ struct RecordView: View {
                         Slider(value: $turnSpeed, in: 20...100, step: 10)
                     }
                     Toggle("Reverse motor", isOn: $reverseStand)
+                    Toggle("Look around when lost", isOn: $sweepToSearch)
+                    Toggle("Say it in my AirPods", isOn: $voiceCues)
                     Toggle("Selfie camera (for testing)", isOn: $frontCamera)
                         .disabled(camera.isRecording)
                     if tracker.state != .idle {
                         Button("Stop following") {
-                            tracker.reset()
-                            controller = PanController()
+                            tracker.stopFollowing()
+                            controller.relax()
+                            stand.setAuto(0)
+                        }
+                    }
+                    if tracker.enrolled {
+                        Button("Forget what I look like", role: .destructive) {
+                            tracker.forget()
+                            controller.relax()
                             stand.setAuto(0)
                         }
                     }
                 } header: {
                     Text("Stand")
                 } footer: {
-                    Text("Tap yourself in the camera picture to start following. Hold ◀ ▶ to turn the stand by hand. If ▶ turns it left, switch on Reverse motor.")
+                    Text("Tap yourself in the camera picture once, at the stand, before you skate out: it starts following and remembers your jacket colours. Out on the ice, 0 on the remote finds you again by those colours, and it says what it's doing in your AirPods. Hold ◀ ▶ to turn the stand by hand. If ▶ turns it left, switch on Reverse motor.")
                 }
             }
             .navigationTitle("Settings")
@@ -267,6 +284,22 @@ struct RecordView: View {
                         .position(x: frame.minX + b.midX * frame.width,
                                   y: frame.minY + b.midY * frame.height)
                 }
+                // The hips: what the stand actually aims at, steadier than any box edge.
+                if let a = tracker.aim, tracker.state == .tracking {
+                    Circle()
+                        .fill(Color.green)
+                        .frame(width: 8, height: 8)
+                        .position(x: frame.minX + a.x * frame.width,
+                                  y: frame.minY + a.y * frame.height)
+                }
+                if tracker.state == .idle, !tracker.enrolled, !camera.isRecording {
+                    Text("Tap yourself once, here at the stand")
+                        .font(.caption)
+                        .padding(8)
+                        .background(.black.opacity(0.6), in: Capsule())
+                        .foregroundStyle(.white)
+                        .position(x: frame.midX, y: frame.maxY - 40)
+                }
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture(coordinateSpace: .local) { location in
@@ -274,7 +307,7 @@ struct RecordView: View {
                         let p = CGPoint(x: (location.x - frame.minX) / frame.width,
                                         y: (location.y - frame.minY) / frame.height)
                         guard (0...1).contains(p.x), (0...1).contains(p.y) else { return }
-                        controller = PanController()
+                        controller.relax()
                         tracker.pick(at: p)
                     }
             }
@@ -294,16 +327,26 @@ struct RecordView: View {
         }
     }
 
-    /// Every tracked frame: work out the motor speed, and save the box if recording.
-    private func handleTrack(_ box: CGRect?) {
+    /// Every processed frame: work out the motor speed, and save the box and joints if recording.
+    private func handleTrack(_ update: PersonTracker.TrackUpdate) {
         controller.maxSpeed = turnSpeed
-        var speed = controller.speed(for: box)
+        var speed: Int
+        switch update.intent {
+        case .hold:
+            controller.relax()
+            speed = 0
+        case let .follow(x, vx):
+            speed = controller.speed(x: x, vx: vx)
+        case .sweep(let direction):
+            controller.relax()
+            speed = direction * sweepSpeed
+        }
         // Selfie camera: the picture is mirrored and the camera faces the other way, so the stand
         // has to turn the opposite way for the same box position.
         if frontCamera { speed = -speed }
         stand.setAuto(follow ? speed : 0)
-        if let box, camera.isRecording, let t = camera.currentVideoTime() {
-            trackLog.add(box, at: t)
+        if let box = update.box, camera.isRecording, let t = camera.currentVideoTime() {
+            trackLog.add(box, pose: update.pose, at: t)
         }
     }
 
@@ -338,11 +381,11 @@ struct RecordView: View {
         case .nextSection: if let song { music.nextSection(in: song) }
         case .restartSong: music.restartSong()
         case .followMe:
-            controller = PanController()
-            tracker.pickCentral()
+            controller.relax()
+            tracker.pickMe()
         case .stopFollowing:
-            tracker.reset()
-            controller = PanController()
+            tracker.stopFollowing()
+            controller.relax()
             stand.setAuto(0)
         case .section(let n):
             guard let song else { return }
@@ -358,12 +401,16 @@ struct RecordView: View {
             var s = base
             let duration = await camera.stopRecording()
             s.events = music.endLog()
-            s.track = trackLog.samples.isEmpty ? nil : trackLog.samples
             music.stopPlayback()
             s.duration = duration
-            // Auto-marking: jumps, spins and falls from the tracking box.
+            // The tracking log goes in its own file next to the video (it's big now that joints
+            // are in it), and the session just points at it.
+            let samples = trackLog.samples
+            store.saveTrack(samples, for: &s)
+            // Auto-marking: jumps, spins and falls from the joints. Off the main thread, so a long
+            // session doesn't freeze the screen while it saves.
             // Skip anything within 2 s of a mark I made myself.
-            let auto = AutoMarker.find(in: s.track ?? [])
+            let auto = await Task.detached { AutoMarker.find(in: samples) }.value
                 .filter { f in !marks.contains { abs($0.time - f.time) < 2 } }
                 .map { f in Moment(time: f.time, start: max(0, f.start), end: f.end, source: .auto, hint: f.hint) }
             s.moments = (marks + auto).sorted { $0.time < $1.time }.map { m in

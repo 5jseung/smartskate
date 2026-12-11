@@ -45,7 +45,7 @@ struct ReviewView: View {
                     .disabled(moments.isEmpty)
                 }
                 .padding(.horizontal)
-                if let score = session?.trackingScore {
+                if let s = session, let score = trackingScore(of: store.track(for: s)) {
                     Text("Tracked \(formatTime(score.tracked)) of \(formatTime(session?.duration ?? 0)) · in the middle 40% for \(Int(score.centred * 100))% of that")
                         .font(.caption)
                         .foregroundStyle(.secondary)

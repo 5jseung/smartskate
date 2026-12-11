@@ -71,7 +71,10 @@ struct Session: Codable, Identifiable, Hashable {
     var duration: Double = 0
     var events: [MusicEvent] = []
     var moments: [Moment] = []
-    var track: [TrackSample]? = nil   // tracking box while recording (nil for old sessions)
+    /// Tracking log. Old sessions keep it here; new ones put it in its own file, because with
+    /// joints saved 30 times a second it's far too big to sit in sessions.json (see Store.track).
+    var track: [TrackSample]? = nil
+    var trackFile: String? = nil
 }
 
 struct MusicState {
