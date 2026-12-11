@@ -43,7 +43,7 @@ struct SongsView: View {
     }
 }
 
-/// Play the song and drop section markers (A, B, C...) where the remote (1-9, |<<, >>|) should jump to.
+/// Play the song and drop section markers (A, B, C...) where the remote (1-7, |<<, >>|) should jump to.
 struct SongEditorView: View {
     @EnvironmentObject var store: Store
     let songID: UUID
