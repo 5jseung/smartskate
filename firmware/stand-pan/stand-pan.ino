@@ -198,9 +198,16 @@ void readRemote(unsigned long now) {
   if (!IrReceiver.decode()) return;
   uint8_t code = IrReceiver.decodedIRData.command;
   bool repeat = IrReceiver.decodedIRData.flags & IRDATA_FLAGS_IS_REPEAT;
-  bool known = IrReceiver.decodedIRData.protocol == NEC;
+  decode_type_t protocol = IrReceiver.decodedIRData.protocol;
+  bool known = protocol == NEC;
   IrReceiver.resume();
-  if (!known) return;
+  if (!known) {
+    // something arrived but it isn't the car MP3 remote's kind of signal (or it was garbled)
+    if (protocol != UNKNOWN || !repeat) {
+      Serial.printf("remote: signal, but not a car MP3 code (%s, 0x%02X)\n", getProtocolString(protocol), code);
+    }
+    return;
+  }
 
   // 8 / - turn left, 9 / + turn right. A tap turns for 0.6 s (a visible step);
   // holding keeps sending repeats, so it keeps turning until let go.
@@ -273,6 +280,7 @@ void setup() {
 
   Serial.println("stand ready, advertising as SmartSkate-Stand");
   Serial.println("type l / r / s / c to test the motor, or press BOOT for a self-test");
+  Serial.printf("IR receiver on pin %d: every remote press prints a line here\n", IR_PIN);
   lastUpdate = millis();
 }
 
